@@ -121,6 +121,11 @@ var _ = Describe("Input test cases", func() {
 				Expect(one[0].Content).To(HaveLen(1))
 				Expect(one[0].Content[0].Kind).To(Equal(yamlv3.ScalarNode))
 				Expect(one[0].Content[0].Tag).To(Equal("!!null"))
+
+				direct, err := LoadYAMLDocuments([]byte(in))
+				Expect(err).ToNot(HaveOccurred())
+				Expect(direct).To(HaveLen(1))
+				Expect(direct[0]).To(BeAsNode(one[0]))
 			},
 
 			Entry("empty", ""),
@@ -128,6 +133,7 @@ var _ = Describe("Input test cases", func() {
 			Entry("document separator and whitespace", "---\n"),
 			Entry("nothing, really", "\n"),
 			Entry("just spaces", "  "),
+			Entry("blank lines", " \t\r\n\r\n"),
 			Entry("null", "null"),
 		)
 	})
