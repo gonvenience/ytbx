@@ -37,6 +37,21 @@ var _ = Describe("Delete from YAML", func() {
 	})
 
 	Context("Delete path from given YAML structure", func() {
+		DescribeTable("rejects invalid paths without changing the document", func(input, path, message string) {
+			doc := singleDoc(input)
+			deleted, err := ytbx.Delete(doc, path)
+			Expect(err).To(MatchError(ContainSubstring(message)))
+			Expect(deleted).To(BeNil())
+			Expect(doc).To(Equal(singleDoc(input)))
+		},
+			Entry("missing map key", "first: one\nsecond: two\n", "/missing", "no key 'missing' found"),
+			Entry("empty map", "{}", "/missing", "no key 'missing' found"),
+			Entry("index past the end", "list: [a, b]", "/list/99", "index 99 is not in range"),
+			Entry("negative index", "list: [a, b]", "/list/-1", "index -1 is not in range"),
+			Entry("empty list", "[]", "/0", "index 0 is not in range"),
+			Entry("root path", "first: one", "/", "root"),
+		)
+
 		It("should delete an entry in a map referenced by the path", func() {
 			node, err := ytbx.Delete(example, "/yaml/map/before")
 			Expect(err).ToNot(HaveOccurred())

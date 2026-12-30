@@ -21,6 +21,8 @@
 package ytbx
 
 import (
+	"fmt"
+
 	yamlv3 "go.yaml.in/yaml/v3"
 )
 
@@ -41,6 +43,10 @@ func Delete(node *yamlv3.Node, pathString string) (*yamlv3.Node, error) {
 }
 
 func deletePath(node *yamlv3.Node, path Path) (*yamlv3.Node, error) {
+	if len(path.PathElements) == 0 {
+		return nil, fmt.Errorf("cannot delete the root of a YAML document")
+	}
+
 	parentPath := Path{
 		DocumentIdx:  path.DocumentIdx,
 		PathElements: path.PathElements[:len(path.PathElements)-1],
@@ -51,32 +57,22 @@ func deletePath(node *yamlv3.Node, path Path) (*yamlv3.Node, error) {
 		return nil, err
 	}
 
-	var (
-		lastPathElement              = path.PathElements[len(path.PathElements)-1]
-		deletedNode     *yamlv3.Node = nil
-	)
-
+	lastPathElement := path.PathElements[len(path.PathElements)-1]
 	switch parent.Kind {
 	case yamlv3.MappingNode:
-		var deleteIdx int
 		for i := 0; i < len(parent.Content); i += 2 {
-			k, v := parent.Content[i], parent.Content[i+1]
-
-			if k.Value == lastPathElement.Name {
-				deleteIdx = i
-				deletedNode = v
-				break
+			if parent.Content[i].Value == lastPathElement.Name {
+				deletedNode := parent.Content[i+1]
+				// Remove both the key and its value.
+				parent.Content = append(parent.Content[:i], parent.Content[i+2:]...)
+				return deletedNode, nil
 			}
 		}
 
-		// delete the entry at delete index and the one after that as these two are
-		// the key (first entry) and the value (second entry)
-		parent.Content = append(
-			parent.Content[:deleteIdx],
-			parent.Content[deleteIdx+2:]...,
-		)
-
-		return deletedNode, nil
+		return nil, &KeyNotFoundInMapError{
+			MissingKey:    lastPathElement.Name,
+			AvailableKeys: listKeys(parent),
+		}
 
 	case yamlv3.SequenceNode:
 		var deleteIdx int
@@ -89,7 +85,10 @@ func deletePath(node *yamlv3.Node, path Path) (*yamlv3.Node, error) {
 			}
 		}
 
-		deletedNode = parent.Content[deleteIdx]
+		if deleteIdx < 0 || deleteIdx >= len(parent.Content) {
+			return nil, fmt.Errorf("provided list index %d is not in range for a list of length %d", deleteIdx, len(parent.Content))
+		}
+		deletedNode := parent.Content[deleteIdx]
 
 		// delete the entry that was identified by the deletion index, since it is a
 		// sequence (list), only one entry needs to be deleted
