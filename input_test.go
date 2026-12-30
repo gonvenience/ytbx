@@ -130,5 +130,26 @@ var _ = Describe("Input test cases", func() {
 			Entry("just spaces", "  "),
 			Entry("null", "null"),
 		)
+
+		DescribeTable("should load empty YAML documents consistently through LoadYAMLDocuments",
+			func(in string) {
+				one, err := LoadYAMLDocuments([]byte(in))
+				Expect(err).ToNot(HaveOccurred())
+				Expect(one).To(HaveLen(1))
+				Expect(one[0].Content).To(HaveLen(1))
+				Expect(one[0].Content[0].Kind).To(Equal(yamlv3.ScalarNode))
+				Expect(one[0].Content[0].Tag).To(Equal("!!null"))
+
+				two, err := LoadDocuments([]byte(in))
+				Expect(err).ToNot(HaveOccurred())
+				Expect(one).To(Equal(two))
+			},
+
+			Entry("empty", ""),
+			Entry("document separator", "---"),
+			Entry("document separator and whitespace", "---\n"),
+			Entry("nothing, really", "\n"),
+			Entry("just spaces", "  "),
+		)
 	})
 })
