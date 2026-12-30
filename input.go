@@ -227,11 +227,7 @@ func LoadDocuments(input []byte) ([]*yamlv3.Node, error) {
 	// Ref: https://yaml.org/spec/1.2.2/#1032-tag-resolution
 	// > Empty nodes are interpreted as null values
 	if isEmpty(input) {
-		return []*yamlv3.Node{{
-			Kind: yamlv3.DocumentNode,
-			Content: []*yamlv3.Node{
-				{Kind: yamlv3.ScalarNode, Tag: "!!null"},
-			}}}, nil
+		return emptyYAMLDocuments(), nil
 	}
 
 	// There is no easy check whether the input data is TOML format, this is
@@ -283,8 +279,13 @@ func LoadJSONDocuments(input []byte) ([]*yamlv3.Node, error) {
 
 // LoadYAMLDocuments reads the provided input data slice as a YAML file with
 // potential multiple documents. Each document in the YAML stream results in an
-// entry of the result slice.
+// entry of the result slice. Empty or whitespace-only input yields a single
+// null document, as it does in LoadDocuments.
 func LoadYAMLDocuments(input []byte) ([]*yamlv3.Node, error) {
+	if len(bytes.TrimSpace(input)) == 0 {
+		return emptyYAMLDocuments(), nil
+	}
+
 	documents := []*yamlv3.Node{}
 
 	decoder := yamlv3.NewDecoder(bytes.NewReader(input))
@@ -367,4 +368,13 @@ func IsStdin(location string) bool {
 func isEmpty(input []byte) bool {
 	var foo = strings.TrimSpace(string(input))
 	return foo == "" || foo == "---"
+}
+
+func emptyYAMLDocuments() []*yamlv3.Node {
+	return []*yamlv3.Node{{
+		Kind: yamlv3.DocumentNode,
+		Content: []*yamlv3.Node{
+			{Kind: yamlv3.ScalarNode, Tag: "!!null"},
+		},
+	}}
 }
